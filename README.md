@@ -15,7 +15,6 @@ ServiceNow-PDI-KeepAlive/
 ├── .github/
 │   └── workflows/
 │       └── keep_alive.yml     # The GitHub Actions workflow file that does all the work
-├── .gitignore                 # Specifies intentionally untracked files to ignore
 ├── LICENSE                    # The license for this project
 └── README.md                  # This file
 ```

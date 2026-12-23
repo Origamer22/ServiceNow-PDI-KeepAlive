@@ -38,3 +38,18 @@ ServiceNow-PDI-KeepAlive/
 
 That's it! GitHub Actions will now run the workflow automatically every 1 hour (excluding Shabbat) to keep your instance awake forever.
 
+## Removing a Shut-Down Instance (Stop All Workflows)
+
+If your ServiceNow PDI has been shut down or reclaimed and you want to keep this repository alive without continuing to send failed requests:
+
+1. **Disable the workflow in GitHub Actions:**
+   - Go to the **Actions** tab in your repository.
+   - Click **ServiceNow PDI Keep-Alive** on the left sidebar.
+   - Click the **`...`** menu (top right) and select **Disable workflow**.
+   - If any run is currently queued or in progress, open it and click **Cancel workflow**.
+2. **Delete the old instance secrets:**
+   - Go to **Settings** > **Secrets and variables** > **Actions**.
+   - Delete `SN_INSTANCE_URL`, `SN_USERNAME`, and `SN_PASSWORD` so no stale credentials remain configured.
+3. **Disable the cron schedule in code (recommended):**
+   - In `.github/workflows/keep_alive.yml`, comment out or remove the `schedule:` block under `on:` (keeping `workflow_dispatch:` if you want to retain manual runs). This guarantees GitHub will not trigger scheduled pings even if the workflow is later re-enabled.
+   - *(Note: The `schedule:` block in `.github/workflows/keep_alive.yml` is currently commented out.)*

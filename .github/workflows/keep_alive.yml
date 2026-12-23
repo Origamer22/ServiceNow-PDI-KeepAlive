@@ -1,13 +1,15 @@
 name: ServiceNow PDI Keep-Alive
 
 on:
-  schedule:
-    # Runs every 1 hour on Sun-Thu
-    - cron: '0 * * * 0-4'
-    # Runs every 1 hour on Friday from 00:00 to 09:59 UTC (Ends before Friday 13:00 Israel time)
-    - cron: '0 0-9 * * 5'
-    # Runs every 1 hour on Saturday from 18:00 to 23:59 UTC (Starts from Saturday 21:00 Israel time)
-    - cron: '0 18-23 * * 6'
+  # Scheduled pings are currently disabled (ServiceNow PDI shut down).
+  # Uncomment the schedule block below if you configure a new instance.
+  # schedule:
+  #   # Runs every 1 hour on Sun-Thu
+  #   - cron: '0 * * * 0-4'
+  #   # Runs every 1 hour on Friday from 00:00 to 09:59 UTC (Ends before Friday 13:00 Israel time)
+  #   - cron: '0 0-9 * * 5'
+  #   # Runs every 1 hour on Saturday from 18:00 to 23:59 UTC (Starts from Saturday 21:00 Israel time)
+  #   - cron: '0 18-23 * * 6'
   workflow_dispatch: # Enables manual execution from GitHub UI
 
 jobs:

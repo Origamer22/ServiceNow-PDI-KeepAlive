@@ -1,19 +1,38 @@
 name: ServiceNow PDI Keep-Alive
 
 on:
-  # Scheduled pings are currently disabled (ServiceNow PDI shut down).
-  # Uncomment the schedule block below if you configure a new instance.
-  # schedule:
-  #   # Runs every 1 hour on Sun-Thu
-  #   - cron: '0 * * * 0-4'
-  #   # Runs every 1 hour on Friday from 00:00 to 09:59 UTC (Ends before Friday 13:00 Israel time)
-  #   - cron: '0 0-9 * * 5'
-  #   # Runs every 1 hour on Saturday from 18:00 to 23:59 UTC (Starts from Saturday 21:00 Israel time)
-  #   - cron: '0 18-23 * * 6'
-  workflow_dispatch: # Enables manual execution from GitHub UI
+  schedule:
+    # Off-peak minute (:17 instead of :00) avoids GitHub Actions top-of-hour queue delays/drops.
+    # Exact Shabbat window (Friday 13:00 - Saturday 21:00 Asia/Jerusalem, DST-aware) is enforced
+    # inside keep_alive.py so delayed runs never fire during Shabbat.
+    # Every hour Sun-Thu
+    - cron: '17 * * * 0-4'
+    # Every hour Friday 00:17 - 10:17 UTC
+    - cron: '17 0-10 * * 5'
+    # Every hour Saturday 18:17 - 23:17 UTC
+    - cron: '17 18-23 * * 6'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Keep-alive mode (pulse = read probes + clean preference heartbeat, readonly = read probes only)'
+        required: false
+        default: 'pulse'
+        type: choice
+        options:
+          - pulse
+          - readonly
+      force_run:
+        description: 'Bypass the Israel Shabbat pause window for this manual run'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: servicenow-pdi-keepalive
+  cancel-in-progress: false
 
 jobs:
-  ping-instance:
+  keepalive-pulse:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,33 +41,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Ping ServiceNow Table API
+      - name: Run ServiceNow PDI Keep-Alive & Health Monitor
+        env:
+          SN_INSTANCE_URL: ${{ secrets.SN_INSTANCE_URL }}
+          SN_INSTANCE: ${{ secrets.SN_INSTANCE }}
+          SN_USERNAME: ${{ secrets.SN_USERNAME }}
+          SN_PASSWORD: ${{ secrets.SN_PASSWORD }}
+          KEEPALIVE_MODE: ${{ inputs.mode || 'pulse' }}
+          FORCE_RUN: ${{ inputs.force_run || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PYTHONUTF8: "1"
+        run: python3 keep_alive.py
+
+      - name: Keepalive Commit (Prevents GitHub 60-Day Auto-Disable)
+        if: always()
         run: |
-          # Strip trailing slashes from the instance URL if present
-          URL="${{ secrets.SN_INSTANCE_URL }}"
-          URL="${URL%/}"
-
-          # Execute a lightweight GET request against the User table from ServiceNow
-          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -u "${{ secrets.SN_USERNAME }}:${{ secrets.SN_PASSWORD }}" \
-            -H "Accept: application/json" \
-            "$URL/api/now/table/sys_user?sysparm_limit=1")
-
-          if [ "$HTTP_CODE" -eq 200 ] || [ "$HTTP_CODE" -eq 201 ]; then
-            exit 0
-          else
-            exit 1
-          fi
-
-      - name: Keepalive Commit
-        run: |
-          LAST_COMMIT=$(git log -1 --format=%ct)
+          git fetch origin ${{ github.ref_name }}
+          LAST_COMMIT=$(git log -1 --format=%ct FETCH_HEAD)
           NOW=$(date +%s)
           DAYS=$(( (NOW - LAST_COMMIT) / 86400 ))
-          if [ $DAYS -gt 50 ]; then
+          echo "Days since last commit: $DAYS"
+          if [ "$DAYS" -gt 50 ]; then
             git config --global user.name "github-actions[bot]"
             git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B ${{ github.ref_name }} FETCH_HEAD
             git commit --allow-empty -m "chore: keepalive commit"
-            git push origin HEAD:${{ github.ref_name }}
+            git push origin ${{ github.ref_name }}
           fi
-
